@@ -1,0 +1,311 @@
+package io.github.abhineet.qupath.cyclecell;
+
+import java.awt.geom.Point2D;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+import javafx.application.Platform;
+import javafx.beans.property.ReadOnlyObjectProperty;
+import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.beans.property.ReadOnlyStringProperty;
+import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.beans.property.StringProperty;
+import javafx.event.EventHandler;
+import javafx.scene.Node;
+import javafx.scene.control.Alert;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.TextInputDialog;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
+import javafx.scene.layout.Pane;
+import javafx.scene.paint.Color;
+import javafx.scene.shape.Circle;
+
+import qupath.lib.gui.QuPathGUI;
+import qupath.lib.gui.extensions.QuPathExtension;
+import qupath.lib.gui.prefs.PathPrefs;
+import qupath.lib.gui.viewer.QuPathViewer;
+import qupath.lib.gui.viewer.tools.PathTool;
+import qupath.lib.objects.PathObject;
+import qupath.lib.objects.PathObjectTools;
+import qupath.lib.objects.classes.PathClass;
+import qupath.lib.objects.hierarchy.PathObjectHierarchy;
+
+public class CycleCellClassExtension implements QuPathExtension {
+
+    private static final String TAG = "[CycleCellClass] ";
+
+    /** Name the user types to put "unclassified" in the cycle. */
+    private static final String NONE_KEYWORD = "None";
+
+    /** Comma-separated class names chosen by the user; empty = all classes. */
+    private static final StringProperty classList =
+            PathPrefs.createPersistentPreference("cycleCellClass.classList", "");
+
+    private boolean installed = false;
+    private QuPathGUI qupath;
+
+    @Override
+    public String getName() {
+        System.out.println(TAG + "getName() called");
+        return "Cycle cell class";
+    }
+
+    @Override
+    public String getDescription() {
+        System.out.println(TAG + "getDescription() called");
+        return "Adds a toolbar tool: double-click a cell to step it through a user-defined list of classifications";
+    }
+
+    @Override
+    public void installExtension(QuPathGUI qupath) {
+        if (installed) {
+            System.out.println(TAG + "installExtension skipped: already installed");
+            return;
+        }
+        installed = true;
+        this.qupath = qupath;
+
+        PathTool tool = new CycleClassTool();
+        Platform.runLater(() -> {
+            // null = no keyboard shortcut
+            qupath.getToolManager().installTool(tool, null);
+
+            MenuItem item = new MenuItem("Set classes for cycle tool...");
+            item.setOnAction(e -> showClassListDialog());
+            qupath.getMenu("Extensions", true).getItems().add(item);
+        });
+    }
+
+    // ---------------------------------------------------------------
+    // User-defined class list
+    // ---------------------------------------------------------------
+private void showClassListDialog() {
+        TextInputDialog dialog = new TextInputDialog(classList.get());
+        dialog.initOwner(qupath.getStage());
+        dialog.setTitle("Cycle cell class");
+        dialog.setHeaderText(
+                "Classes to cycle through, in order, separated by commas.\n"
+                + "Use \"" + NONE_KEYWORD + "\" for unclassified. Leave empty to cycle through all classes.");
+        dialog.setContentText("Classes:");
+        dialog.getEditor().setPrefColumnCount(40);
+
+        dialog.showAndWait().ifPresent(text -> {
+            classList.set(text.trim());
+
+            List<String> unknown = parseNames(text).stream()
+                    .filter(name -> !name.equalsIgnoreCase(NONE_KEYWORD))
+                    .filter(name -> findClass(name) == null)
+                    .toList();
+            if (!unknown.isEmpty()) {
+                Alert alert = new Alert(Alert.AlertType.WARNING,
+                        "These names don't match any class in QuPath's class list and will be skipped:\n"
+                        + String.join(", ", unknown));
+                alert.initOwner(qupath.getStage());
+                alert.setHeaderText(null);
+                alert.showAndWait();
+            }
+        });
+    }
+    
+    private void showClassListDialogWithExisting() {
+        String availableNames = qupath.getAvailablePathClasses().stream()
+                .filter(pc -> pc != null && pc != PathClass.NULL_CLASS)
+                .map(PathClass::toString)
+                .collect(Collectors.joining(", "));
+
+        TextInputDialog dialog = new TextInputDialog(classList.get());
+        dialog.initOwner(qupath.getStage());
+        dialog.setTitle("Cycle cell class");
+        dialog.setHeaderText(
+                "Classes to cycle through, in order, separated by commas.\n"
+                + "Use \"" + NONE_KEYWORD + "\" for unclassified. Leave empty to cycle through all classes.\n\n"
+                + "Available: " + availableNames);
+        dialog.setContentText("Classes:");
+        dialog.getEditor().setPrefColumnCount(40);
+
+        dialog.showAndWait().ifPresent(text -> {
+            classList.set(text.trim());
+
+            List<String> unknown = parseNames(text).stream()
+                    .filter(name -> !name.equalsIgnoreCase(NONE_KEYWORD))
+                    .filter(name -> findClass(name) == null)
+                    .toList();
+            if (!unknown.isEmpty()) {
+                Alert alert = new Alert(Alert.AlertType.WARNING,
+                        "These names don't match any class in QuPath's class list and will be skipped:\n"
+                        + String.join(", ", unknown));
+                alert.initOwner(qupath.getStage());
+                alert.setHeaderText(null);
+                alert.showAndWait();
+            }
+        });
+    }
+
+    private static List<String> parseNames(String text) {
+        List<String> names = new ArrayList<>();
+        if (text != null) {
+            for (String part : text.split(",")) {
+                String name = part.trim();
+                if (!name.isEmpty())
+                    names.add(name);
+            }
+        }
+        System.out.println(TAG + "class names in user list: " + names);
+        return names;
+    }
+
+    /** Look a name up in QuPath's class list; null if there is no exact match. */
+    private PathClass findClass(String name) {
+        PathClass match = qupath.getAvailablePathClasses().stream()
+                .filter(pc -> pc != null && pc != PathClass.NULL_CLASS && pc.toString().equals(name))
+                .findFirst()
+                .orElse(null);
+        System.out.println(TAG + "class name '" + name + "': " + (match == null ? "no match" : "found"));
+        return match;
+    }
+
+    /** Classes to step through, in order. A null entry means unclassified. */
+    private List<PathClass> buildCycle() {
+        List<String> names = parseNames(classList.get());
+        List<PathClass> cycle = new ArrayList<>();
+
+        if (names.isEmpty()) {
+            // No user list: unclassified -> every QuPath class
+            cycle.add(null);
+            for (PathClass pathClass : qupath.getAvailablePathClasses()) {
+                if (pathClass != null && pathClass != PathClass.NULL_CLASS)
+                    cycle.add(pathClass);
+            }
+        } else {
+            for (String name : names) {
+                boolean isNone = name.equalsIgnoreCase(NONE_KEYWORD);
+                PathClass pathClass = isNone ? null : findClass(name);
+                boolean valid = isNone || pathClass != null;
+                if (valid && !cycle.contains(pathClass))
+                    cycle.add(pathClass);
+            }
+        }
+        System.out.println(TAG + "cycle order (null = unclassified): " + cycle);
+        return cycle;
+    }
+
+    // ---------------------------------------------------------------
+    // Toolbar tool
+    // ---------------------------------------------------------------
+
+    /**
+     * QuPath calls registerTool when the tool is selected
+     * and deregisterTool when another tool takes over.
+     */
+    private class CycleClassTool implements PathTool {
+
+        private final ReadOnlyStringWrapper name = new ReadOnlyStringWrapper("Cycle cell class");
+        private final ReadOnlyObjectWrapper<Node> icon = new ReadOnlyObjectWrapper<>(createIcon());
+        private final Map<QuPathViewer, EventHandler<MouseEvent>> handlers = new HashMap<>();
+
+        @Override
+        public void registerTool(QuPathViewer viewer) {
+            System.out.println(TAG + "tool activated for a viewer");
+            EventHandler<MouseEvent> handler = e -> handlePress(viewer, e);
+            EventHandler<MouseEvent> previous = handlers.put(viewer, handler);
+            if (previous != null)
+                viewer.getView().removeEventHandler(MouseEvent.MOUSE_PRESSED, previous);
+            viewer.getView().addEventHandler(MouseEvent.MOUSE_PRESSED, handler);
+        }
+
+        @Override
+        public void deregisterTool(QuPathViewer viewer) {
+            System.out.println(TAG + "tool deactivated for a viewer");
+            EventHandler<MouseEvent> handler = handlers.remove(viewer);
+            if (handler != null)
+                viewer.getView().removeEventHandler(MouseEvent.MOUSE_PRESSED, handler);
+        }
+
+        @Override
+        public ReadOnlyStringProperty nameProperty() {
+            System.out.println(TAG + "nameProperty() called");
+            return name.getReadOnlyProperty();
+        }
+
+        @Override
+        public ReadOnlyObjectProperty<Node> iconProperty() {
+            System.out.println(TAG + "iconProperty() called");
+            return icon.getReadOnlyProperty();
+        }
+    }
+
+    private static Node createIcon() {
+        double size = QuPathGUI.TOOLBAR_ICON_SIZE;
+        double radius = size * 0.22;
+        Pane pane = new Pane(
+                new Circle(size * 0.50, size * 0.28, radius, Color.rgb(200, 0, 0)),
+                new Circle(size * 0.27, size * 0.70, radius, Color.rgb(0, 160, 0)),
+                new Circle(size * 0.73, size * 0.70, radius, Color.rgb(0, 0, 200)));
+        pane.setMinSize(size, size);
+        pane.setPrefSize(size, size);
+        pane.setMaxSize(size, size);
+        System.out.println(TAG + "toolbar icon created");
+        return pane;
+    }
+
+    private void handlePress(QuPathViewer viewer, MouseEvent e) {
+        if (e.getButton() != MouseButton.PRIMARY) {
+            System.out.println(TAG + "ignored: button was " + e.getButton() + ", not PRIMARY");
+            return;
+        }
+        if (e.getClickCount() < 2) {
+            System.out.println(TAG + "ignored: click count is " + e.getClickCount() + ", need a double-click");
+            return;
+        }
+
+        PathObjectHierarchy hierarchy = viewer.getHierarchy();
+        if (hierarchy == null) {
+            System.out.println(TAG + "ignored: no image (hierarchy) in this viewer");
+            return;
+        }
+        if (!viewer.getOverlayOptions().getShowDetections()) {
+            System.out.println(TAG + "ignored: detections are hidden in the viewer");
+            return;
+        }
+
+        Point2D p = viewer.componentPointToImagePoint(e.getX(), e.getY(), null, false);
+        double x = p.getX();
+        double y = p.getY();
+
+        // If cells overlap at this point, take the smallest one
+        PathObject cell = PathObjectTools.getObjectsForLocation(
+                        hierarchy, x, y, viewer.getZPosition(), viewer.getTPosition(), 0)
+                .stream()
+                .filter(PathObject::isDetection)
+                .filter(o -> o.hasROI() && o.getROI().contains(x, y))
+                .min(Comparator.comparingDouble(o -> o.getROI().getArea()))
+                .orElse(null);
+        if (cell == null) {
+            System.out.println(TAG + "ignored: no cell at image position x=" + x + ", y=" + y
+                    + ", z=" + viewer.getZPosition() + ", t=" + viewer.getTPosition());
+            return;
+        }
+
+        // Click counts run 2, 3, 4... during rapid clicking; act on each completed double-click
+        if (e.getClickCount() % 2 != 0) {
+            System.out.println(TAG + "ignored: click count is " + e.getClickCount()
+                    + " (odd), waiting for the next click to complete a double-click");
+            return;
+        }
+
+        List<PathClass> cycle = buildCycle();
+        if (cycle.isEmpty()) {
+            System.out.println(TAG + "ignored: none of the names in your class list match a QuPath class");
+            return;
+        }
+
+        int next = (cycle.indexOf(cell.getPathClass()) + 1) % cycle.size();
+        cell.setPathClass(cycle.get(next));
+        hierarchy.fireObjectClassificationsChangedEvent(this, List.of(cell));
+    }
+}

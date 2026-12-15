@@ -9,11 +9,11 @@ plugins {
 
 // TODO: Configure your extension here (please change the defaults!)
 qupathExtension {
-    name = "qupath-extension-template"
-    group = "io.github.qupath"
-    version = "0.1.0-SNAPSHOT"
-    description = "A simple QuPath extension"
-    automaticModule = "io.github.qupath.extension.template"
+    name = "qupath-extension-cycle-cell-class"
+    group = "io.github.abhineet"
+    version = "0.1.0"
+    description = "Double-click a cell to cycle its classification"
+    automaticModule = "io.github.abhineet.qupath.cyclecell"
 }
 
 // TODO: Define your dependencies here

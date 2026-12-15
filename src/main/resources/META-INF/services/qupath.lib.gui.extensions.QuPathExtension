@@ -1,2 +1,3 @@
-qupath.ext.template.DemoExtension
-qupath.ext.template.DemoGroovyExtension
+io.github.abhineet.qupath.cyclecell.CycleCellClassExtension
+
+
