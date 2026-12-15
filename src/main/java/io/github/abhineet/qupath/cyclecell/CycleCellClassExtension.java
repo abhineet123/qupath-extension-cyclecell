@@ -21,9 +21,13 @@ import javafx.scene.control.MenuItem;
 import javafx.scene.control.TextInputDialog;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
-import javafx.scene.layout.Pane;
+// import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
-import javafx.scene.shape.Circle;
+// import javafx.scene.shape.Circle;
+
+import javafx.scene.image.ImageView;
+import javafx.scene.image.PixelWriter;
+import javafx.scene.image.WritableImage;
 
 import qupath.lib.gui.QuPathGUI;
 import qupath.lib.gui.extensions.QuPathExtension;
@@ -111,7 +115,7 @@ private void showClassListDialog() {
             }
         });
     }
-    
+
     private void showClassListDialogWithExisting() {
         String availableNames = qupath.getAvailablePathClasses().stream()
                 .filter(pc -> pc != null && pc != PathClass.NULL_CLASS)
@@ -239,18 +243,45 @@ private void showClassListDialog() {
         }
     }
 
+    // private static Node createIcon() {
+    //     double size = QuPathGUI.TOOLBAR_ICON_SIZE;
+    //     double radius = size * 0.22;
+    //     Pane pane = new Pane(
+    //             new Circle(size * 0.50, size * 0.28, radius, Color.rgb(200, 0, 0)),
+    //             new Circle(size * 0.27, size * 0.70, radius, Color.rgb(0, 160, 0)),
+    //             new Circle(size * 0.73, size * 0.70, radius, Color.rgb(0, 0, 200)));
+    //     pane.setMinSize(size, size);
+    //     pane.setPrefSize(size, size);
+    //     pane.setMaxSize(size, size);
+    //     System.out.println(TAG + "toolbar icon created");
+    //     return pane;
+    // }
+
     private static Node createIcon() {
-        double size = QuPathGUI.TOOLBAR_ICON_SIZE;
+        int size = QuPathGUI.TOOLBAR_ICON_SIZE;
         double radius = size * 0.22;
-        Pane pane = new Pane(
-                new Circle(size * 0.50, size * 0.28, radius, Color.rgb(200, 0, 0)),
-                new Circle(size * 0.27, size * 0.70, radius, Color.rgb(0, 160, 0)),
-                new Circle(size * 0.73, size * 0.70, radius, Color.rgb(0, 0, 200)));
-        pane.setMinSize(size, size);
-        pane.setPrefSize(size, size);
-        pane.setMaxSize(size, size);
+        double[][] centres = {{0.50, 0.28}, {0.27, 0.70}, {0.73, 0.70}};
+        Color[] colours = {Color.rgb(200, 0, 0), Color.rgb(0, 160, 0), Color.rgb(0, 0, 200)};
+
+        // Draw three anti-aliased dots straight into an image
+        WritableImage image = new WritableImage(size, size);
+        PixelWriter writer = image.getPixelWriter();
+        for (int y = 0; y < size; y++) {
+            for (int x = 0; x < size; x++) {
+                for (int i = 0; i < centres.length; i++) {
+                    double dx = x + 0.5 - centres[i][0] * size;
+                    double dy = y + 0.5 - centres[i][1] * size;
+                    double coverage = Math.max(0, Math.min(1, radius + 0.5 - Math.sqrt(dx * dx + dy * dy)));
+                    if (coverage > 0) {
+                        Color c = colours[i];
+                        writer.setColor(x, y, new Color(c.getRed(), c.getGreen(), c.getBlue(), coverage));
+                    }
+                }
+            }
+        }
+
         System.out.println(TAG + "toolbar icon created");
-        return pane;
+        return new ImageView(image);
     }
 
     private void handlePress(QuPathViewer viewer, MouseEvent e) {
