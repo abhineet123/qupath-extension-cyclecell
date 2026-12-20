@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import java.lang.String;
+
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
@@ -38,6 +40,8 @@ import qupath.lib.objects.PathObject;
 import qupath.lib.objects.PathObjectTools;
 import qupath.lib.objects.classes.PathClass;
 import qupath.lib.objects.hierarchy.PathObjectHierarchy;
+import qupath.lib.common.ColorTools;
+import qupath.lib.scripting.QP;
 
 public class CycleCellClassExtension implements QuPathExtension {
 
@@ -289,10 +293,12 @@ public class CycleCellClassExtension implements QuPathExtension {
             System.out.println(TAG + "ignored: button was " + e.getButton() + ", not PRIMARY");
             return;
         }
-        if (e.getClickCount() < 2) {
-            System.out.println(TAG + "ignored: click count is " + e.getClickCount() + ", need a double-click");
-            return;
-        }
+
+        // if (e.getClickCount() < 2) {
+        // System.out.println(TAG + "ignored: click count is " + e.getClickCount() + ",
+        // need a double-click");
+        // return;
+        // }
 
         PathObjectHierarchy hierarchy = viewer.getHierarchy();
         if (hierarchy == null) {
@@ -322,23 +328,42 @@ public class CycleCellClassExtension implements QuPathExtension {
             return;
         }
 
-        // Click counts run 2, 3, 4... during rapid clicking; act on each completed
-        // double-click
-        if (e.getClickCount() % 2 != 0) {
-            System.out.println(TAG + "ignored: click count is " + e.getClickCount()
-                    + " (odd), waiting for the next click to complete a double-click");
+        PathObject parent = cell.getParent();
+        if (parent == null || !parent.isAnnotation() || parent.getPathClass() == null) {
+            System.out.println("selected cell is not inside a labeled annotation and therefore not inside an ROI");
             return;
         }
+
+        String parent_class = parent.getPathClass().getName();
+        if (!parent_class.startsWith("ROI") && !parent_class.startsWith("Checked")) {
+            System.out.println("selected cell is not inside an ROI");
+            return;
+        }
+
+        if (e.getClickCount() == 1) {
+            QP.selectObjects(cell);
+            // System.out.println(TAG + "ignored: click count is " + e.getClickCount()
+            // + " (odd), waiting for the next click to complete a double-click");
+            return;
+        }
+
+        // hierarchy.getSelectionModel().deselectObject(cell);
 
         List<PathClass> cycle = buildCycle();
         if (cycle.isEmpty()) {
             System.out.println(TAG + "ignored: none of the names in your class list match a QuPath class");
             return;
         }
-
         int next = (cycle.indexOf(cell.getPathClass()) + 1) % cycle.size();
         cell.setPathClass(cycle.get(next));
         cell.setName("checked");
         hierarchy.fireObjectClassificationsChangedEvent(this, List.of(cell));
+        if (parent_class.startsWith("ROI")) {
+            String new_name = parent_class.replace("ROI", "Checked");
+            PathClass new_class = PathClass.fromString(new_name);
+            new_class.setColor(ColorTools.packRGB(0, 255, 0));
+            parent.setPathClass(new_class);
+            hierarchy.fireObjectClassificationsChangedEvent(this, List.of(parent));
+        }
     }
 }
