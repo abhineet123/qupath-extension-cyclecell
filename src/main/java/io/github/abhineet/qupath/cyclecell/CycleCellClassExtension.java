@@ -47,8 +47,8 @@ public class CycleCellClassExtension implements QuPathExtension {
     private static final String NONE_KEYWORD = "None";
 
     /** Comma-separated class names chosen by the user; empty = all classes. */
-    private static final StringProperty classList =
-            PathPrefs.createPersistentPreference("cycleCellClass.classList", "");
+    private static final StringProperty classList = PathPrefs.createPersistentPreference("cycleCellClass.classList",
+            "");
 
     private boolean installed = false;
     private QuPathGUI qupath;
@@ -88,13 +88,13 @@ public class CycleCellClassExtension implements QuPathExtension {
     // ---------------------------------------------------------------
     // User-defined class list
     // ---------------------------------------------------------------
-private void showClassListDialog() {
+    private void showClassListDialog() {
         TextInputDialog dialog = new TextInputDialog(classList.get());
         dialog.initOwner(qupath.getStage());
         dialog.setTitle("Cycle cell class");
         dialog.setHeaderText(
                 "Classes to cycle through, in order, separated by commas.\n"
-                + "Use \"" + NONE_KEYWORD + "\" for unclassified. Leave empty to cycle through all classes.");
+                        + "Use \"" + NONE_KEYWORD + "\" for unclassified. Leave empty to cycle through all classes.");
         dialog.setContentText("Classes:");
         dialog.getEditor().setPrefColumnCount(40);
 
@@ -108,7 +108,7 @@ private void showClassListDialog() {
             if (!unknown.isEmpty()) {
                 Alert alert = new Alert(Alert.AlertType.WARNING,
                         "These names don't match any class in QuPath's class list and will be skipped:\n"
-                        + String.join(", ", unknown));
+                                + String.join(", ", unknown));
                 alert.initOwner(qupath.getStage());
                 alert.setHeaderText(null);
                 alert.showAndWait();
@@ -127,8 +127,8 @@ private void showClassListDialog() {
         dialog.setTitle("Cycle cell class");
         dialog.setHeaderText(
                 "Classes to cycle through, in order, separated by commas.\n"
-                + "Use \"" + NONE_KEYWORD + "\" for unclassified. Leave empty to cycle through all classes.\n\n"
-                + "Available: " + availableNames);
+                        + "Use \"" + NONE_KEYWORD + "\" for unclassified. Leave empty to cycle through all classes.\n\n"
+                        + "Available: " + availableNames);
         dialog.setContentText("Classes:");
         dialog.getEditor().setPrefColumnCount(40);
 
@@ -142,7 +142,7 @@ private void showClassListDialog() {
             if (!unknown.isEmpty()) {
                 Alert alert = new Alert(Alert.AlertType.WARNING,
                         "These names don't match any class in QuPath's class list and will be skipped:\n"
-                        + String.join(", ", unknown));
+                                + String.join(", ", unknown));
                 alert.initOwner(qupath.getStage());
                 alert.setHeaderText(null);
                 alert.showAndWait();
@@ -244,24 +244,24 @@ private void showClassListDialog() {
     }
 
     // private static Node createIcon() {
-    //     double size = QuPathGUI.TOOLBAR_ICON_SIZE;
-    //     double radius = size * 0.22;
-    //     Pane pane = new Pane(
-    //             new Circle(size * 0.50, size * 0.28, radius, Color.rgb(200, 0, 0)),
-    //             new Circle(size * 0.27, size * 0.70, radius, Color.rgb(0, 160, 0)),
-    //             new Circle(size * 0.73, size * 0.70, radius, Color.rgb(0, 0, 200)));
-    //     pane.setMinSize(size, size);
-    //     pane.setPrefSize(size, size);
-    //     pane.setMaxSize(size, size);
-    //     System.out.println(TAG + "toolbar icon created");
-    //     return pane;
+    // double size = QuPathGUI.TOOLBAR_ICON_SIZE;
+    // double radius = size * 0.22;
+    // Pane pane = new Pane(
+    // new Circle(size * 0.50, size * 0.28, radius, Color.rgb(200, 0, 0)),
+    // new Circle(size * 0.27, size * 0.70, radius, Color.rgb(0, 160, 0)),
+    // new Circle(size * 0.73, size * 0.70, radius, Color.rgb(0, 0, 200)));
+    // pane.setMinSize(size, size);
+    // pane.setPrefSize(size, size);
+    // pane.setMaxSize(size, size);
+    // System.out.println(TAG + "toolbar icon created");
+    // return pane;
     // }
 
     private static Node createIcon() {
         int size = QuPathGUI.TOOLBAR_ICON_SIZE;
         double radius = size * 0.22;
-        double[][] centres = {{0.50, 0.28}, {0.27, 0.70}, {0.73, 0.70}};
-        Color[] colours = {Color.rgb(200, 0, 0), Color.rgb(0, 160, 0), Color.rgb(0, 0, 200)};
+        double[][] centres = { { 0.50, 0.28 }, { 0.27, 0.70 }, { 0.73, 0.70 } };
+        Color[] colours = { Color.rgb(200, 0, 0), Color.rgb(0, 160, 0), Color.rgb(0, 0, 200) };
 
         // Draw three anti-aliased dots straight into an image
         WritableImage image = new WritableImage(size, size);
@@ -310,7 +310,7 @@ private void showClassListDialog() {
 
         // If cells overlap at this point, take the smallest one
         PathObject cell = PathObjectTools.getObjectsForLocation(
-                        hierarchy, x, y, viewer.getZPosition(), viewer.getTPosition(), 0)
+                hierarchy, x, y, viewer.getZPosition(), viewer.getTPosition(), 0)
                 .stream()
                 .filter(PathObject::isDetection)
                 .filter(o -> o.hasROI() && o.getROI().contains(x, y))
@@ -322,7 +322,8 @@ private void showClassListDialog() {
             return;
         }
 
-        // Click counts run 2, 3, 4... during rapid clicking; act on each completed double-click
+        // Click counts run 2, 3, 4... during rapid clicking; act on each completed
+        // double-click
         if (e.getClickCount() % 2 != 0) {
             System.out.println(TAG + "ignored: click count is " + e.getClickCount()
                     + " (odd), waiting for the next click to complete a double-click");
@@ -337,6 +338,7 @@ private void showClassListDialog() {
 
         int next = (cycle.indexOf(cell.getPathClass()) + 1) % cycle.size();
         cell.setPathClass(cycle.get(next));
+        cell.setName("checked");
         hierarchy.fireObjectClassificationsChangedEvent(this, List.of(cell));
     }
 }
