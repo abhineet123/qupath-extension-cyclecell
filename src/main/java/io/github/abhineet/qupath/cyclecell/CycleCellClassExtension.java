@@ -371,12 +371,16 @@ public class CycleCellClassExtension implements QuPathExtension {
         PathObject parent = cell.getParent();
         if (parent == null || !parent.isAnnotation() || parent.getPathClass() == null) {
             System.out.println("selected cell is not inside a labeled annotation and therefore not inside an ROI");
+            panAnchor = p;
+            panViewer = viewer;
             return;
         }
 
         String parent_class = parent.getPathClass().getName();
         if (!parent_class.startsWith("ROI") && !parent_class.startsWith("Checked")) {
             System.out.println("selected cell is not inside an ROI");
+            panAnchor = p;
+            panViewer = viewer;
             return;
         }
 
