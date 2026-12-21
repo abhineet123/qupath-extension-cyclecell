@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import javafx.event.EventType;
 
 import java.lang.String;
 
@@ -53,6 +54,10 @@ public class CycleCellClassExtension implements QuPathExtension {
     /** Comma-separated class names chosen by the user; empty = all classes. */
     private static final StringProperty classList = PathPrefs.createPersistentPreference("cycleCellClass.classList",
             "");
+
+    /** Image point under the cursor when a pan began; null when not panning. */
+    private Point2D panAnchor;
+    private QuPathViewer panViewer;
 
     private boolean installed = false;
     private QuPathGUI qupath;
@@ -219,19 +224,28 @@ public class CycleCellClassExtension implements QuPathExtension {
         @Override
         public void registerTool(QuPathViewer viewer) {
             System.out.println(TAG + "tool activated for a viewer");
-            EventHandler<MouseEvent> handler = e -> handlePress(viewer, e);
+            EventHandler<MouseEvent> handler = e -> {
+                EventType<? extends MouseEvent> type = e.getEventType();
+                if (type == MouseEvent.MOUSE_PRESSED)
+                    handlePress(viewer, e);
+                else if (type == MouseEvent.MOUSE_DRAGGED)
+                    handleDrag(viewer, e);
+                else if (type == MouseEvent.MOUSE_RELEASED)
+                    stopPanning();
+            };
             EventHandler<MouseEvent> previous = handlers.put(viewer, handler);
             if (previous != null)
-                viewer.getView().removeEventHandler(MouseEvent.MOUSE_PRESSED, previous);
-            viewer.getView().addEventHandler(MouseEvent.MOUSE_PRESSED, handler);
+                viewer.getView().removeEventHandler(MouseEvent.ANY, previous);
+            viewer.getView().addEventHandler(MouseEvent.ANY, handler);
         }
 
         @Override
         public void deregisterTool(QuPathViewer viewer) {
             System.out.println(TAG + "tool deactivated for a viewer");
+            stopPanning();
             EventHandler<MouseEvent> handler = handlers.remove(viewer);
             if (handler != null)
-                viewer.getView().removeEventHandler(MouseEvent.MOUSE_PRESSED, handler);
+                viewer.getView().removeEventHandler(MouseEvent.ANY, handler);
         }
 
         @Override
@@ -288,7 +302,24 @@ public class CycleCellClassExtension implements QuPathExtension {
         return new ImageView(image);
     }
 
+    private void stopPanning() {
+        panAnchor = null;
+        panViewer = null;
+    }
+
+    private void handleDrag(QuPathViewer viewer, MouseEvent e) {
+        if (panAnchor != null && panViewer == viewer) {
+            // Shift the view so the image point pressed on stays under the cursor
+            Point2D p = viewer.componentPointToImagePoint(e.getX(), e.getY(), null, false);
+            viewer.setCenterPixelLocation(
+                    viewer.getCenterPixelX() + panAnchor.getX() - p.getX(),
+                    viewer.getCenterPixelY() + panAnchor.getY() - p.getY());
+        }
+    }
+
     private void handlePress(QuPathViewer viewer, MouseEvent e) {
+        stopPanning();
+
         if (e.getButton() != MouseButton.PRIMARY) {
             System.out.println(TAG + "ignored: button was " + e.getButton() + ", not PRIMARY");
             return;
@@ -314,17 +345,26 @@ public class CycleCellClassExtension implements QuPathExtension {
         double x = p.getX();
         double y = p.getY();
 
-        // If cells overlap at this point, take the smallest one
-        PathObject cell = PathObjectTools.getObjectsForLocation(
-                hierarchy, x, y, viewer.getZPosition(), viewer.getTPosition(), 0)
-                .stream()
-                .filter(PathObject::isDetection)
-                .filter(o -> o.hasROI() && o.getROI().contains(x, y))
-                .min(Comparator.comparingDouble(o -> o.getROI().getArea()))
-                .orElse(null);
+        boolean detectionsShown = viewer.getOverlayOptions().getShowDetections();
+        PathObject cell = null;
+        if (detectionsShown) {
+            // If cells overlap at this point, take the smallest one
+            cell = PathObjectTools.getObjectsForLocation(
+                    hierarchy, x, y, viewer.getZPosition(), viewer.getTPosition(), 0)
+                    .stream()
+                    .filter(PathObject::isDetection)
+                    .filter(o -> o.hasROI() && o.getROI().contains(x, y))
+                    .min(Comparator.comparingDouble(o -> o.getROI().getArea()))
+                    .orElse(null);
+        }
         if (cell == null) {
-            System.out.println(TAG + "ignored: no cell at image position x=" + x + ", y=" + y
-                    + ", z=" + viewer.getZPosition() + ", t=" + viewer.getTPosition());
+            // Not on a cell: a drag from here pans the image
+            panAnchor = p;
+            panViewer = viewer;
+            System.out.println(TAG + "no cell at image position x=" + x + ", y=" + y
+                    + ", z=" + viewer.getZPosition() + ", t=" + viewer.getTPosition()
+                    + (detectionsShown ? "" : " (detections are hidden)")
+                    + ": dragging will pan");
             return;
         }
 
