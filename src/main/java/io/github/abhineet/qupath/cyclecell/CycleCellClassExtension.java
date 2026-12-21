@@ -398,10 +398,18 @@ public class CycleCellClassExtension implements QuPathExtension {
             System.out.println(TAG + "ignored: none of the names in your class list match a QuPath class");
             return;
         }
-        int next = (cycle.indexOf(cell.getPathClass()) + 1) % cycle.size();
-        cell.setPathClass(cycle.get(next));
+        if (e.isShortcutDown()) {
+            cell.setPathClass(cycle.get(1));
+        } else if (e.isShiftDown()) {
+            cell.setPathClass(cycle.get(2));
+        } else {
+            cell.setPathClass(cycle.get(0));
+        }
+        // int next = (cycle.indexOf(cell.getPathClass()) + 1) % cycle.size();
+        // cell.setPathClass(cycle.get(next));
         cell.setName("checked");
         hierarchy.fireObjectClassificationsChangedEvent(this, List.of(cell));
+
         if (parent_class.startsWith("ROI")) {
             String new_name = parent_class.replace("ROI", "Checked");
             PathClass new_class = PathClass.fromString(new_name);
