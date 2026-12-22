@@ -321,7 +321,8 @@ public class CycleCellClassExtension implements QuPathExtension {
         stopPanning();
 
         if (e.getButton() != MouseButton.PRIMARY) {
-            System.out.println(TAG + "ignored: button was " + e.getButton() + ", not PRIMARY");
+            // System.out.println(TAG + "ignored: button was " + e.getButton() + ", not
+            // PRIMARY");
             return;
         }
 
@@ -333,11 +334,11 @@ public class CycleCellClassExtension implements QuPathExtension {
 
         PathObjectHierarchy hierarchy = viewer.getHierarchy();
         if (hierarchy == null) {
-            System.out.println(TAG + "ignored: no image (hierarchy) in this viewer");
+            // System.out.println(TAG + "ignored: no image (hierarchy) in this viewer");
             return;
         }
         if (!viewer.getOverlayOptions().getShowDetections()) {
-            System.out.println(TAG + "ignored: detections are hidden in the viewer");
+            // System.out.println(TAG + "ignored: detections are hidden in the viewer");
             return;
         }
 
@@ -390,15 +391,16 @@ public class CycleCellClassExtension implements QuPathExtension {
             // a drag from here pans the image
             panAnchor = p;
             panViewer = viewer;
-            System.out.println(TAG + "no cell at image position x=" + x + ", y=" + y
-                    + ", z=" + viewer.getZPosition() + ", t=" + viewer.getTPosition()
-                    + (detectionsShown ? "" : " (detections are hidden)")
-                    + ": dragging will pan");
+            // System.out.println(TAG + "no cell at image position x=" + x + ", y=" + y
+            // + ", z=" + viewer.getZPosition() + ", t=" + viewer.getTPosition()
+            // + (detectionsShown ? "" : " (detections are hidden)")
+            // + ": dragging will pan");
             return;
         }
         PathObject parent = cell.getParent();
         if (parent == null || !parent.isAnnotation() || parent.getPathClass() == null) {
-            System.out.println("selected cell is not inside a labeled annotation and therefore not inside an ROI");
+            // System.out.println("selected cell is not inside a labeled annotation and
+            // therefore not inside an ROI");
             panAnchor = p;
             panViewer = viewer;
             return;
@@ -407,7 +409,7 @@ public class CycleCellClassExtension implements QuPathExtension {
         String parent_class = parent.getPathClass()
                 .getName();
         if (!parent_class.startsWith("ROI") && !parent_class.startsWith("Checked")) {
-            System.out.println("selected cell is not inside an ROI");
+            // System.out.println("selected cell is not inside an ROI");
             panAnchor = p;
             panViewer = viewer;
             return;
@@ -424,7 +426,8 @@ public class CycleCellClassExtension implements QuPathExtension {
 
         List<PathClass> cycle = buildCycle();
         if (cycle.isEmpty()) {
-            System.out.println(TAG + "ignored: none of the names in your class list match a QuPath class");
+            // System.out.println(TAG + "ignored: none of the names in your class list match
+            // a QuPath class");
             return;
         }
         int n_classes = cycle.size();
