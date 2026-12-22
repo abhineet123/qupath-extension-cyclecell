@@ -347,18 +347,47 @@ public class CycleCellClassExtension implements QuPathExtension {
 
         boolean detectionsShown = viewer.getOverlayOptions().getShowDetections();
         PathObject cell = null;
+        PathObject ann = null;
         if (detectionsShown) {
             // If cells overlap at this point, take the smallest one
-            cell = PathObjectTools.getObjectsForLocation(
+            PathObject obj = PathObjectTools.getObjectsForLocation(
                     hierarchy, x, y, viewer.getZPosition(), viewer.getTPosition(), 0)
                     .stream()
-                    .filter(PathObject::isDetection)
+                    // .filter(PathObject::isDetection)
                     .filter(o -> o.hasROI() && o.getROI().contains(x, y))
                     .min(Comparator.comparingDouble(o -> o.getROI().getArea()))
                     .orElse(null);
+            if (obj.isDetection()) {
+                cell = obj;
+            } else if ((obj.isAnnotation()) && (obj.getPathClass() != null)) {
+                ann = obj;
+            }
         }
         if (cell == null) {
-            // Not on a cell: a drag from here pans the image
+            // Not on a cell:
+            if ((e.getClickCount() == 2) && (ann != null)) {
+                // double-click on an empty point inside an ROI > toggle the checked status of
+                // the ROI
+                String ann_class = ann.getPathClass().getName();
+                String new_name = null;
+                int new_col = 0;
+                if (ann_class.startsWith("ROI")) {
+                    new_name = ann_class.replace("ROI", "Checked");
+                    new_col = ColorTools.packRGB(0, 255, 0);
+                } else if (ann_class.startsWith("Checked")) {
+                    new_name = ann_class.replace("Checked", "ROI");
+                }
+                if (new_name != null) {
+                    PathClass new_class = PathClass.fromString(new_name);
+                    if (new_col != 0) {
+                        new_class.setColor(new_col);
+                    }
+                    ann.setPathClass(new_class);
+                    hierarchy.fireObjectClassificationsChangedEvent(this, List.of(ann));
+                    return;
+                }
+            }
+            // a drag from here pans the image
             panAnchor = p;
             panViewer = viewer;
             System.out.println(TAG + "no cell at image position x=" + x + ", y=" + y
@@ -367,7 +396,6 @@ public class CycleCellClassExtension implements QuPathExtension {
                     + ": dragging will pan");
             return;
         }
-
         PathObject parent = cell.getParent();
         if (parent == null || !parent.isAnnotation() || parent.getPathClass() == null) {
             System.out.println("selected cell is not inside a labeled annotation and therefore not inside an ROI");
@@ -376,7 +404,8 @@ public class CycleCellClassExtension implements QuPathExtension {
             return;
         }
 
-        String parent_class = parent.getPathClass().getName();
+        String parent_class = parent.getPathClass()
+                .getName();
         if (!parent_class.startsWith("ROI") && !parent_class.startsWith("Checked")) {
             System.out.println("selected cell is not inside an ROI");
             panAnchor = p;
