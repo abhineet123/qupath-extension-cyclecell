@@ -406,9 +406,8 @@ public class CycleCellClassExtension implements QuPathExtension {
             return;
         }
 
-        String parent_class = parent.getPathClass()
-                .getName();
-        if (!parent_class.startsWith("ROI") && !parent_class.startsWith("Checked")) {
+        String parent_class_name = parent.getPathClass().getName();
+        if (!parent_class_name.startsWith("ROI") && !parent_class_name.startsWith("Checked")) {
             // System.out.println("selected cell is not inside an ROI");
             panAnchor = p;
             panViewer = viewer;
@@ -445,11 +444,15 @@ public class CycleCellClassExtension implements QuPathExtension {
         }
         // int next = (cycle.indexOf(cell.getPathClass()) + 1) % cycle.size();
         // cell.setPathClass(cycle.get(next));
-        cell.setName("checked");
+
+        String cell_name = cell.getName();
+        if (cell_name.startsWith("roi")) {
+            cell.setName(cell_name.replace("roi", "checked"));
+        }
         hierarchy.fireObjectClassificationsChangedEvent(this, List.of(cell));
 
-        if (parent_class.startsWith("ROI")) {
-            String new_name = parent_class.replace("ROI", "Checked");
+        if (parent_class_name.startsWith("ROI")) {
+            String new_name = parent_class_name.replace("ROI", "Checked");
             PathClass new_class = PathClass.fromString(new_name);
             new_class.setColor(ColorTools.packRGB(0, 255, 0));
             parent.setPathClass(new_class);
