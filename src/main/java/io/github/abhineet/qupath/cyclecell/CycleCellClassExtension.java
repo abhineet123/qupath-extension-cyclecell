@@ -427,10 +427,16 @@ public class CycleCellClassExtension implements QuPathExtension {
             System.out.println(TAG + "ignored: none of the names in your class list match a QuPath class");
             return;
         }
+        int n_classes = cycle.size();
+
         if (e.isShortcutDown()) {
             cell.setPathClass(cycle.get(1));
         } else if (e.isShiftDown()) {
-            cell.setPathClass(cycle.get(2));
+            if (n_classes > 2) {
+                cell.setPathClass(cycle.get(2));
+            } else {
+                cell.setPathClass(cycle.get(1));
+            }
         } else {
             cell.setPathClass(cycle.get(0));
         }
