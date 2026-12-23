@@ -414,37 +414,59 @@ public class CycleCellClassExtension implements QuPathExtension {
             return;
         }
 
-        if (e.getClickCount() == 1) {
-            QP.selectObjects(cell);
-            // System.out.println(TAG + "ignored: click count is " + e.getClickCount()
-            // + " (odd), waiting for the next click to complete a double-click");
-            return;
-        }
-
-        // hierarchy.getSelectionModel().deselectObject(cell);
-
         List<PathClass> cycle = buildCycle();
         if (cycle.isEmpty()) {
             // System.out.println(TAG + "ignored: none of the names in your class list match
             // a QuPath class");
             return;
         }
-        int n_classes = cycle.size();
+        int max_class_id = cycle.size() - 1;
+        if (e.getClickCount() == 1) {
+            if (hierarchy.getSelectionModel().isSelected(cell)) {
+                if (e.isShortcutDown()) {
+                    int next = cycle.indexOf(cell.getPathClass()) - 1;
+                    if (next < 0) {
+                        next = max_class_id;
+                    }
+                    cell.setPathClass(cycle.get(next));
+                    hierarchy.fireObjectClassificationsChangedEvent(this, List.of(cell));
+                } else {
+                    int next = (cycle.indexOf(cell.getPathClass()) + 1) % cycle.size();
+                    cell.setPathClass(cycle.get(next));
+                    hierarchy.fireObjectClassificationsChangedEvent(this, List.of(cell));
+                }
+                return;
+            } else {
+                QP.selectObjects(cell);
+                // System.out.println(TAG + "ignored: click count is " + e.getClickCount()
+                // + " (odd), waiting for the next click to complete a double-click");
+                return;
+            }
+        }
+        // hierarchy.getSelectionModel().deselectObject(cell);
 
+        // cell.setPathClass(cycle.get(Math.max(1, max_class_id)));
         if (e.isShortcutDown()) {
-            cell.setPathClass(cycle.get(1));
+            if (max_class_id >= 1) {
+                cell.setPathClass(cycle.get(1));
+            } else {
+                cell.setPathClass(cycle.get(0));
+            }
         } else if (e.isShiftDown()) {
-            if (n_classes > 2) {
+            if (max_class_id >= 2) {
                 cell.setPathClass(cycle.get(2));
             } else {
-                cell.setPathClass(cycle.get(1));
+                cell.setPathClass(cycle.get(0));
+            }
+        } else if (e.isAltDown()) {
+            if (max_class_id >= 3) {
+                cell.setPathClass(cycle.get(3));
+            } else {
+                cell.setPathClass(cycle.get(0));
             }
         } else {
             cell.setPathClass(cycle.get(0));
         }
-        // int next = (cycle.indexOf(cell.getPathClass()) + 1) % cycle.size();
-        // cell.setPathClass(cycle.get(next));
-
         String cell_name = cell.getName();
         if (cell_name.startsWith("roi")) {
             cell.setName(cell_name.replace("roi", "checked"));
