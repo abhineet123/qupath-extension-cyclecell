@@ -373,10 +373,10 @@ public class CycleCellClassExtension implements QuPathExtension {
                 String new_name = null;
                 int new_col = 0;
                 if (ann_class.startsWith("ROI")) {
-                    new_name = ann_class.replace("ROI", "Checked");
+                    new_name = ann_class.replace("ROI", "CHK");
                     new_col = ColorTools.packRGB(0, 255, 0);
-                } else if (ann_class.startsWith("Checked")) {
-                    new_name = ann_class.replace("Checked", "ROI");
+                } else if (ann_class.startsWith("CHK")) {
+                    new_name = ann_class.replace("CHK", "ROI");
                 }
                 if (new_name != null) {
                     PathClass new_class = PathClass.fromString(new_name);
@@ -407,7 +407,7 @@ public class CycleCellClassExtension implements QuPathExtension {
         }
 
         String parent_class_name = parent.getPathClass().getName();
-        if (!parent_class_name.startsWith("ROI") && !parent_class_name.startsWith("Checked")) {
+        if (!parent_class_name.startsWith("ROI") && !parent_class_name.startsWith("CHK")) {
             // System.out.println("selected cell is not inside an ROI");
             panAnchor = p;
             panViewer = viewer;
@@ -420,21 +420,32 @@ public class CycleCellClassExtension implements QuPathExtension {
             // a QuPath class");
             return;
         }
+        String cell_name = cell.getName();
+        PathClass cell_path_class = cell.getPathClass();
+        String cell_class_name = cell_path_class.getName();
+        if (cell_class_name.endsWith(" MM")) {
+            cell_class_name = cell_class_name.replace(" MM", "");
+            cell_path_class = PathClass.fromString(cell_class_name);
+        }
+
         int max_class_id = cycle.size() - 1;
         if (e.getClickCount() == 1) {
             if (hierarchy.getSelectionModel().isSelected(cell)) {
                 if (e.isShortcutDown()) {
-                    int next = cycle.indexOf(cell.getPathClass()) - 1;
+                    int next = cycle.indexOf(cell_path_class) - 1;
                     if (next < 0) {
                         next = max_class_id;
                     }
                     cell.setPathClass(cycle.get(next));
-                    hierarchy.fireObjectClassificationsChangedEvent(this, List.of(cell));
                 } else {
-                    int next = (cycle.indexOf(cell.getPathClass()) + 1) % cycle.size();
+                    int next = (cycle.indexOf(cell_path_class) + 1) % cycle.size();
                     cell.setPathClass(cycle.get(next));
-                    hierarchy.fireObjectClassificationsChangedEvent(this, List.of(cell));
                 }
+                if (!cell_name.startsWith("CHK")) {
+                    String new_cell_name = String.format("CHK %s", cell_name);
+                    cell.setName(new_cell_name);
+                }
+                hierarchy.fireObjectClassificationsChangedEvent(this, List.of(cell));
                 return;
             } else {
                 QP.selectObjects(cell);
@@ -467,14 +478,14 @@ public class CycleCellClassExtension implements QuPathExtension {
         } else {
             cell.setPathClass(cycle.get(0));
         }
-        String cell_name = cell.getName();
-        if (cell_name.startsWith("roi")) {
-            cell.setName(cell_name.replace("roi", "checked"));
+        if (!cell_name.startsWith("CHK")) {
+            String new_cell_name = String.format("CHK %s", cell_name);
+            cell.setName(new_cell_name);
         }
         hierarchy.fireObjectClassificationsChangedEvent(this, List.of(cell));
 
         if (parent_class_name.startsWith("ROI")) {
-            String new_name = parent_class_name.replace("ROI", "Checked");
+            String new_name = parent_class_name.replace("ROI", "CHK");
             PathClass new_class = PathClass.fromString(new_name);
             new_class.setColor(ColorTools.packRGB(0, 255, 0));
             parent.setPathClass(new_class);
